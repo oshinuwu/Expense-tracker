@@ -33,6 +33,18 @@ $total = $totalStmt->fetchColumn() ?: 0;
 $categoryStmt = $db->prepare('SELECT category, SUM(amount) AS category_total FROM expenses WHERE user_id = ? GROUP BY category ORDER BY category_total DESC');
 $categoryStmt->execute([$userId]);
 $categories = $categoryStmt->fetchAll(PDO::FETCH_ASSOC);
+
+$editExpense = null;
+if (isset($_GET['edit_id'])) {
+    $editId = intval($_GET['edit_id']);
+    if ($editId > 0) {
+        $stmt = $db->prepare('SELECT * FROM expenses WHERE id = ? AND user_id = ?');
+        $stmt->execute([$editId, $userId]);
+        $editExpense = $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+}
+
+$editVisible = $editExpense !== null;
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -129,7 +141,7 @@ $categories = $categoryStmt->fetchAll(PDO::FETCH_ASSOC);
                   <td><?= htmlspecialchars($expense['category']) ?></td>
                   <td><?= htmlspecialchars($expense['expense_date']) ?></td>
                   <td>
-                    <button type="button" class="secondary" onclick="showEditForm(<?= $expense['id'] ?>, <?= json_encode($expense['title']) ?>, <?= json_encode($expense['amount']) ?>, <?= json_encode($expense['category']) ?>, <?= json_encode($expense['expense_date']) ?>, <?= json_encode($expense['note']) ?>)">Edit</button>
+                    <a class="secondary" href="dashboard.php?edit_id=<?= $expense['id'] ?>">Edit</a>
                     <button type="button" class="secondary" onclick="confirmDelete(<?= $expense['id'] ?>)">Delete</button>
                   </td>
                 </tr>
@@ -142,39 +154,41 @@ $categories = $categoryStmt->fetchAll(PDO::FETCH_ASSOC);
       <?php endif; ?>
     </div>
 
-    <div class="card" id="edit-form" style="display:none;">
+    <div class="card" id="edit-form" style="display:<?= $editVisible ? 'block' : 'none' ?>;">
       <h2>Edit Expense</h2>
       <form method="post" action="edit_expense.php">
-        <input type="hidden" name="id">
+        <input type="hidden" name="id" value="<?= htmlspecialchars($editExpense['id'] ?? '') ?>">
 
         <label>Title</label>
-        <input type="text" name="title" required>
+        <input type="text" name="title" required value="<?= htmlspecialchars($editExpense['title'] ?? '') ?>">
 
         <label>Amount</label>
-        <input type="number" step="0.01" name="amount" required>
+        <input type="number" step="0.01" name="amount" required value="<?= htmlspecialchars($editExpense['amount'] ?? '') ?>">
 
         <label>Category</label>
         <select name="category">
-          <option value="Food">Food</option>
-          <option value="Transport">Transport</option>
-          <option value="Shopping">Shopping</option>
-          <option value="Bills">Bills</option>
-          <option value="Other">Other</option>
+          <option value="Food" <?= isset($editExpense['category']) && $editExpense['category'] === 'Food' ? 'selected' : '' ?>>Food</option>
+          <option value="Transport" <?= isset($editExpense['category']) && $editExpense['category'] === 'Transport' ? 'selected' : '' ?>>Transport</option>
+          <option value="Shopping" <?= isset($editExpense['category']) && $editExpense['category'] === 'Shopping' ? 'selected' : '' ?>>Shopping</option>
+          <option value="Bills" <?= isset($editExpense['category']) && $editExpense['category'] === 'Bills' ? 'selected' : '' ?>>Bills</option>
+          <option value="Other" <?= isset($editExpense['category']) && $editExpense['category'] === 'Other' ? 'selected' : '' ?>>Other</option>
         </select>
 
         <label>Date</label>
-        <input type="date" name="date" required>
+        <input type="date" name="date" required value="<?= htmlspecialchars($editExpense['expense_date'] ?? '') ?>">
 
         <label>Note</label>
-        <textarea name="note" rows="3"></textarea>
+        <textarea name="note" rows="3"><?= htmlspecialchars($editExpense['note'] ?? '') ?></textarea>
 
-        <button type="submit">Save Changes</button>
+        <div class="form-actions">
+          <button type="submit">Save Changes</button>
+          <button type="button" class="secondary" onclick="hideEditForm()">Cancel</button>
+        </div>
       </form>
     </div>
 
     <div class="card">
       <a href="logout.php">Logout</a>
-    </div>
   </div>
 </body>
 </html>
